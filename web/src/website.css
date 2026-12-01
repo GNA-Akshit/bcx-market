@@ -5439,3 +5439,7 @@ html { touch-action: manipulation; }
   .bx-cp-open { padding-bottom: 40px; }
   .bx-cp-more .wrap::before { margin-bottom: 40px; }
 }
+
+/* ==== v105 (1 Dec'26): "SEND ME UPDATES" (Jobs.Updates - alerts.py) - a second box under the consent, set close to it
+   (the consent keeps a line under it for its error) ================================================================= */
+.bx-cform .consent.updates { margin-top: -12px; }

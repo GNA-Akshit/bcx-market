@@ -278,6 +278,7 @@ function OpenForm({ kinds: offered, close, formToken }) {
   const [kinds, setKinds] = useState([])
   const [file, setFile] = useState(null)
   const [consent, setConsent] = useState(false)
+  const [updates, setUpdates] = useState(false)
   const [hp, setHp] = useState('')
   const [errors, setErrors] = useState({})
   const [tried, setTried] = useState(false)
@@ -304,6 +305,7 @@ function OpenForm({ kinds: offered, close, formToken }) {
     Object.entries(v).forEach(([k, val]) => fd.append(k, val.trim()))
     kinds.forEach(k => fd.append('interests', k))
     fd.append('consent', 'on')
+    if (updates) fd.append('updates', 'on')
     fd.append('website', hp)
     fd.append('elapsed', String(Date.now() - opened.current))
     fd.append('ft', ft || '')
@@ -333,8 +335,8 @@ function OpenForm({ kinds: offered, close, formToken }) {
       <div className="bx-cform done" aria-live="polite">
         <span className={`ok${sent ? '' : ' wait'}`} aria-hidden="true">{sent ? <Check /> : <Clock3 />}</span>
         <h2>{sent ? `Thank you, ${v.name.trim().split(/\s+/)[0]}.` : 'We already have your details'}</h2>
-        <p>{sent ? <>We have your details. We will get in touch when a role that fits opens.<br />A confirmation is on its way to <b>{v.email.trim()}</b>.</>
-          : <>You shared them with us recently from <b>{v.email.trim()}</b>.<br />We will get in touch when a role that fits opens.</>}</p>
+        <p>{sent ? <>We have your details. Our team will review them and get in touch.<br />A confirmation is on its way to <b>{v.email.trim()}</b>.</>
+          : <>You shared them with us recently from <b>{v.email.trim()}</b>.<br />Our team will be in touch.</>}</p>
         {sent && state.ref && <p className="ref">Your reference: <b>{state.ref}</b></p>}
         <button type="button" className="bx-btn primary" onClick={close}>Close</button>
       </div>
@@ -346,7 +348,7 @@ function OpenForm({ kinds: offered, close, formToken }) {
       <form className="f" noValidate onSubmit={send}>
         <span className="eyebrow">Careers</span>
         <h2>Tell us about yourself</h2>
-        <p className="lede">There is no opening for every kind of work. Share your details and we will be in touch when one fits.</p>
+        <p className="lede">Share your details and the kind of work you are looking for. Our team will be in touch.</p>
         <div className="two">
           <Field id="op-name" label="Full name" error={errors.name}>
             <input id="op-name" type="text" autoComplete="name" maxLength={MAX.name} value={v.name} onChange={set('name')} {...aria('name')} />
@@ -403,6 +405,7 @@ function OpenForm({ kinds: offered, close, formToken }) {
           </label>
           <p className="msg" id="op-consent-err" role={errors.consent ? 'alert' : undefined}>{errors.consent || ''}</p>
         </div>
+        <Updates id="op-updates" checked={updates} onChange={setUpdates} />
         {errors.form && <p className="fail" role="alert">{errors.form}</p>}
         {state.step === 'failed' && <p className="fail" role="alert">{state.why}</p>}
         <button type="submit" className="bx-btn primary send" disabled={sending}>{sending ? 'Sending…' : 'Send my details'}</button>
@@ -432,6 +435,19 @@ function check(v, consent, file) {
   return e
 }
 
+// JOB UPDATES (1 Dec'26, libs/website/alerts.py): a second box under the consent - unticked until they tick it; ticked,
+// they are mailed when a new role is published. The words are alerts.CONSENT's (a test keeps them the same).
+function Updates({ id, checked, onChange }) {
+  return (
+    <div className="consent updates">
+      <label>
+        <input id={id} type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
+        <span>Send me updates about BCX, including new job openings.</span>
+      </label>
+    </div>
+  )
+}
+
 function Field({ id, label, optional = false, error, children, hint }) {
   return (
     <div className={`fld${error ? ' bad' : ''}`}>
@@ -446,6 +462,7 @@ function ApplyForm({ job, jobKey, close, formToken }) {
   const [v, setV] = useState(EMPTY)
   const [file, setFile] = useState(null)
   const [consent, setConsent] = useState(false)
+  const [updates, setUpdates] = useState(false)
   const [hp, setHp] = useState('')
   const [errors, setErrors] = useState({})
   const [tried, setTried] = useState(false)
@@ -471,6 +488,7 @@ function ApplyForm({ job, jobKey, close, formToken }) {
     fd.append('job', jobKey || job.code || job.slug)        // the key its page token was issued for
     if (srcOf()) fd.append('src', srcOf())
     fd.append('consent', 'on')
+    if (updates) fd.append('updates', 'on')
     fd.append('website', hp)
     fd.append('elapsed', String(Date.now() - opened.current))
     fd.append('ft', ft || '')
@@ -594,6 +612,7 @@ function ApplyForm({ job, jobKey, close, formToken }) {
           </label>
           <p className="msg" id="ap-consent-err" role={errors.consent ? 'alert' : undefined}>{errors.consent || ''}</p>
         </div>
+        <Updates id="ap-updates" checked={updates} onChange={setUpdates} />
         {errors.form && <p className="fail" role="alert">{errors.form}</p>}
         {errors.job && <p className="fail" role="alert">{errors.job}</p>}
         {state.step === 'failed' && <p className="fail" role="alert">{state.why}</p>}
