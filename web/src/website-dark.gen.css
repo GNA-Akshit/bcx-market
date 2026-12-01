@@ -1904,6 +1904,17 @@
 .dk .bx-viewer-arr:hover, .dk .bx-viewer-x:hover { background: rgba(15, 17, 20, 0.16); border-color: rgba(255, 255, 255, 0.024); }
 .dk .bx-viewer :focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
 .dk .bx-viewer-n { color: rgba(255, 255, 255, 0.7); }
+.dk .bx-cform .bx-kinds { border: 0; }
+.dk .bx-cform .bx-kinds legend { color: var(--ink-2); }
+.dk .bx-cform .bx-kinds legend i { color: var(--brand-ink); }
+.dk .bx-cform .bx-kinds label { border: 1px solid rgba(255, 255, 255, 0.131);
+  background: var(--card, #171a1f); color: var(--ink-2); }
+.dk .bx-cform .bx-kinds label:hover { border-color: var(--ink-4); }
+.dk .bx-cform .bx-kinds label:has(input:checked) { border-color: var(--brand); background: var(--brand-wash); color: var(--ink); }
+.dk .bx-cform .bx-kinds input { accent-color: var(--brand-strong); box-shadow: none; }
+.dk .bx-cform .bx-kinds .msg:not([role]) { color: var(--ink-4); }
+.dk .bx-cform .bx-kinds.bad label { border-color: var(--down); }
+.dk .bx-cp-more .wrap::before { background: var(--line); }
 /*  ---- from frontend/src/website-bands.css  */
 .bx.dk.nb .bx-band {
   --lip: 40px;

@@ -5411,3 +5411,31 @@ html { touch-action: manipulation; }
   .bx-viewer-x { top: 14px; right: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .bx-tick-tile img, .bx-viewer, .bx-viewer img { transition: none; animation: none; } }
+
+/* ==== v103 (1 Dec'26): THE OPEN APPLICATION'S KINDS OF WORK (Jobs.OpenForm) - a plain two-column checkbox list,
+   labelled like the form's fields (pills on this page were "unprofessional", 23 Nov'26) ================================ */
+.bx-cform .bx-kinds { margin: 2px 0 0; padding: 0; border: 0; min-width: 0; }
+.bx-cform .bx-kinds legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.bx-cform .bx-kinds legend i { font-style: normal; color: var(--brand-ink); }
+.bx-cform .bx-kinds .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+.bx-cform .bx-kinds label { display: flex; align-items: center; gap: 9px; padding: 8px 11px; border: 1px solid #d7dde6; border-radius: 10px;
+  background: var(--card, #fff); font-size: 14px; color: var(--ink-2); cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.bx-cform .bx-kinds label:hover { border-color: var(--ink-4); }
+.bx-cform .bx-kinds label:has(input:checked) { border-color: var(--brand); background: var(--brand-wash); color: var(--ink); }
+.bx-cform .bx-kinds input { flex-shrink: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--brand-strong); box-shadow: none; }
+.bx-cform .bx-kinds .msg { margin: 6px 0 4px; }
+.bx-cform .bx-kinds .msg:not([role]) { color: var(--ink-4); }
+.bx-cform .bx-kinds.bad label { border-color: var(--down); }
+@media (max-width: 600px) { .bx-cform .bx-kinds .grid { grid-template-columns: 1fr; } }
+
+/* ==== v104 (1 Dec'26): "DON'T SEE THE RIGHT ROLE?" IS ITS OWN SECTION - the user: the roles and the card "don't have any
+   kind of separation, which makes it look confusing". One hairline across the column (the toolbar's own line) halfway
+   between the last role and the card; the card no longer adds its own top margin. ==================================== */
+.bx-cp-open { padding-bottom: 64px; }
+.bx-cp-more { padding-top: 0; }
+.bx-cp-more .wrap::before { content: ''; display: block; height: 1px; margin-bottom: 64px; background: var(--line); }
+.bx-cp-more .bx-cp-cta { margin-top: 0; }
+@media (max-width: 600px) {
+  .bx-cp-open { padding-bottom: 40px; }
+  .bx-cp-more .wrap::before { margin-bottom: 40px; }
+}

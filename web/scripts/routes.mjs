@@ -22,8 +22,9 @@ const ROUTES = [
   'about', 'coverage', 'vision', 'principles', 'careers', 'industry', 'chain', 'contact',
   // the pages
   'news', 'legal', 'legal/regulations',
-  // careers (live since 26 Nov'26): the openings, then each published role's own address - a NEW ROLE = A NEW LINE
-  // (an unlisted role still opens, from 404.html, but with GitHub's 404 status)
+  // careers (live since 26 Nov'26): the openings; a role's address is its JOB ID (27 Nov'26 - bcx.market/jobs/BCXJ-0003,
+  // the same whatever its title), written below for IDs 1..JOB_IDS so a role published from the HR portal has a page
+  // (and a 200 - a link shared on LinkedIn previews) without a rebuild; its first address stays too
   'jobs', 'jobs/research-strategy-manager',
   // Market Insights, module by module, and Plant stocks by status (the Overview's ring links there)
   'insights', 'insights/overview', 'insights/supply', 'insights/map', 'insights/mines', 'insights/stocks',
@@ -32,6 +33,9 @@ const ROUTES = [
   // old addresses the site still answers (each opens the page that replaced it)
   'resources', 'exchange', 'newsletter', 'research', 'explorer',
 ]
+// every job ID the HR portal can hand out for a long while (career_job's ids; raise it when they pass it)
+const JOB_IDS = 200
+for (let i = 1; i <= JOB_IDS; i += 1) ROUTES.push(`jobs/BCXJ-${String(i).padStart(4, '0')}`)
 
 const dist = 'dist'
 let page = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')

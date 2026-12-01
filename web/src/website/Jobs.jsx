@@ -5,13 +5,23 @@
 // the CV against the role's rubric (libs/website/ats.py), stores it and mails the applicant a thank-you. Nothing is
 // mailed to HR: HR reads the applications, ranked, in the HR portal (frontend/hr/).
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Briefcase, Check, ChevronDown, Clock3, Download, ExternalLink, FileText, Mail, Upload } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Briefcase, Check, ChevronDown, Clock3, Download, ExternalLink, FileText, Send, Upload } from 'lucide-react'
 import { apiUrl } from './api.js'
-import { CONTACT } from './content.js'
-import { openContact } from './ContactForm.jsx'
-import { CONTACT_FORM } from './flags.js'
 import { PHOTOS } from './media.jsx'
 import { PageBand, Sheet } from './ui.jsx'
+import { addressOf } from './route.js'
+
+// a role's day, as a reader reads it (15 Dec 2026)
+const dayOf = s => new Date(`${s}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+// where the reader came from: a tracked link's ?src= (careers.SOURCE_LINKS - the server reads only the keys it knows),
+// kept for the visit, so a reader who arrives on one role and applies to another still carries it
+const srcOf = () => {
+  try {
+    const q = new URLSearchParams(window.location.search).get('src')
+    if (q) sessionStorage.setItem('bx-src', q.slice(0, 30))
+    return q || sessionStorage.getItem('bx-src') || ''
+  } catch { return '' }
+}
 
 const NOTICE = ['Immediate', '15 days', '30 days', '60 days', '90 days']
 const MAX = { name: 80, email: 254, phone: 20, location: 80, current_company: 120, current_role: 120, linkedin: 300,
@@ -50,13 +60,24 @@ export default function Jobs({ slug }) {
  *  will be posted here" note; no "How we hire / After you apply" ("it is obvious how people hire"). */
 function JobList() {
   const { data, error } = useApi('/api/website/careers/jobs')
+  useEffect(() => { srcOf() }, [])                              // landed here from a tracked link: keep its source
   const jobs = data?.jobs || []
   const [cat, setCat] = useState('all')
   const cats = [...new Set(jobs.map(j => j.category).filter(Boolean))]
   const shown = cat === 'all' ? jobs : jobs.filter(j => j.category === cat)
-  const write = CONTACT_FORM
-    ? <button type="button" className="bx-btn white" onClick={() => openContact('careers')}><Mail aria-hidden="true" /> Write to us</button>
-    : <a className="bx-btn white" href={`mailto:${CONTACT.email}?subject=Careers%20at%20BCX`}><Mail aria-hidden="true" /> Write to us</a>
+  // "DON'T SEE THE RIGHT ROLE?" IS ITS OWN FORM (1 Dec'26, the user - it was "Write to us" with Careers chosen): the
+  // contact, the kinds of work, a CV if they like - an OPEN APPLICATION (openapps.py), listed in the HR portal by kind
+  const [openForm, setOpenForm] = useState(false)
+  const [m, setM] = useState(0)
+  const tok = useRef({ v: null, at: 0 })
+  useEffect(() => { if (data?.form_token) tok.current = { v: data.form_token, at: Date.now() } }, [data])
+  const openToken = async () => {
+    if (tok.current.v && Date.now() - tok.current.at < 5 * 3600e3) return tok.current.v
+    const d = await fetch(apiUrl('/api/website/careers/jobs'), { credentials: 'omit' }).then(r => r.json()).catch(() => ({}))
+    tok.current = { v: d.form_token || null, at: Date.now() }
+    return tok.current.v
+  }
+  const write = <button type="button" className="bx-btn white" onClick={() => { setM(x => x + 1); setOpenForm(true) }}><Send aria-hidden="true" /> Share your details</button>
   return (
     <div className="bx-careers-pg v-band">
       <PageBand crumb="Careers" title={<>Careers at <em>BCX</em></>} photo={PHOTOS.mineDragline} />
@@ -93,8 +114,8 @@ function JobList() {
           {data && !jobs.length && <p className="bx-cp-empty">There are no open positions right now.</p>}
           <ul className="bx-cp-roles">
             {shown.map(j => (
-              <li key={j.slug}>
-                <a className="bx-cp-role" href={`#/jobs/${j.slug}`}>
+              <li key={j.code || j.slug}>
+                <a className="bx-cp-role" href={`#/jobs/${j.code || j.slug}`}>
                   <span className="tx">
                     <b>{j.title}</b>
                     {j.summary && <span className="sum">{j.summary}</span>}
@@ -111,8 +132,9 @@ function JobList() {
         </div>
       </section>
 
-      {/* no "Why join BCX" here (27 Nov'26, the user): the home page's Careers section already says it */}
-      <section className="bx-cp-sec" aria-label="Write to us">
+      {/* no "Why join BCX" here (27 Nov'26, the user): the home page's Careers section already says it. A hairline sets
+          it off from the roles (bx-cp-more, 1 Dec'26) - the card read as one more role */}
+      <section className="bx-cp-sec bx-cp-more" aria-label="Don’t see the right role?">
         <div className="wrap">
           <div className="bx-cp-cta">
             <div>
@@ -123,6 +145,9 @@ function JobList() {
           </div>
         </div>
       </section>
+      <Sheet open={openForm} onClose={() => setOpenForm(false)} label="Share your details" center>
+        {close => <OpenForm key={m} kinds={data?.interests || []} close={close} formToken={openToken} />}
+      </Sheet>
     </div>
   )
 }
@@ -137,6 +162,15 @@ function Role({ slug }) {
   // fetches a new one when the form is sent
   const tok = useRef({ v: null, at: 0 })
   useEffect(() => { if (data?.form_token) tok.current = { v: data.form_token, at: Date.now() } }, [data])
+  // THE ADDRESS IS THE JOB'S ID (27 Nov'26): a role opened by an older address (its title's, research-strategy-manager)
+  // shows its ID address instead - what a reader copies is the one that never changes. Its ?src= stays.
+  useEffect(() => {
+    const code = data?.job?.code
+    srcOf()                                                    // a tracked link's source, kept for the visit
+    if (!code || code === slug) return
+    const to = addressOf(`#/jobs/${code}`)                     // '#/jobs/…' where the site is hash-addressed: the query stays put
+    try { window.history.replaceState(window.history.state, '', to.startsWith('#') ? to : to + window.location.search) } catch { /* a sandboxed frame */ }
+  }, [data, slug])
   const formToken = async () => {
     if (tok.current.v && Date.now() - tok.current.at < 5 * 3600e3) return tok.current.v
     const r = await fetch(apiUrl(`/api/website/careers/jobs/${encodeURIComponent(slug)}`), { credentials: 'omit' })
@@ -184,7 +218,8 @@ function Role({ slug }) {
           <span className="eyebrow">The role</span>
           {j && (
             <dl>
-              {[['Department', j.team], ['Location', j.location], ['Employment', j.employment], ['Experience', j.experience]]
+              {[['Department', j.team], ['Location', j.location], ['Employment', j.employment], ['Experience', j.experience],
+                ['Apply by', j.closes && dayOf(j.closes)], ['Job ID', j.code]]
                 .filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
             </dl>
           )}
@@ -197,12 +232,12 @@ function Role({ slug }) {
             <div className="jdoc">
               <span className="lab">Job description</span>
               {j.jd.pdf && (
-                <a href={apiUrl(`/api/website/careers/jobs/${encodeURIComponent(j.slug)}/jd.pdf`)} target="_blank" rel="noopener">
+                <a href={apiUrl(`/api/website/careers/jobs/${encodeURIComponent(j.code || j.slug)}/jd.pdf`)} target="_blank" rel="noopener">
                   <FileText aria-hidden="true" /><span><b>Open the job description</b>PDF · opens in a new tab</span><ExternalLink className="go" aria-hidden="true" />
                 </a>
               )}
               {j.jd.docx && (
-                <a href={apiUrl(`/api/website/careers/jobs/${encodeURIComponent(j.slug)}/jd.docx`)} download>
+                <a href={apiUrl(`/api/website/careers/jobs/${encodeURIComponent(j.code || j.slug)}/jd.docx`)} download>
                   <FileText aria-hidden="true" /><span><b>Download as Word</b>.docx · the original document</span><Download className="go" aria-hidden="true" />
                 </a>
               )}
@@ -211,8 +246,167 @@ function Role({ slug }) {
         </aside>
       </section>
       <Sheet open={open} onClose={() => setOpen(false)} label={j ? `Apply: ${j.title}` : 'Apply'} center>
-        {close => j && <ApplyForm key={n} job={j} close={close} formToken={formToken} />}
+        {close => j && <ApplyForm key={n} job={j} jobKey={slug} close={close} formToken={formToken} />}
       </Sheet>
+    </div>
+  )
+}
+
+/** AN OPEN APPLICATION (1 Dec'26, openapps.py): name, email, mobile, organisation, the kinds of work (and "Other" in
+ *  their words), an optional CV. No job, so no score - HR reads it by kind of work and moves it onto a job that opens. */
+const OPEN_EMPTY = { name: '', email: '', phone: '', organisation: '', other: '' }
+
+function checkOpen(v, kinds, consent, file) {
+  const e = {}
+  const name = v.name.trim()
+  if (name.length < 2) e.name = 'Enter your name.'
+  else if (NAME_BAD.test(name) || !/\p{L}/u.test(name)) e.name = 'Use letters only — spaces, full stops, hyphens and apostrophes are fine.'
+  if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,24}$/.test(v.email.trim())) e.email = 'Enter a valid email address.'
+  const digits = v.phone.replace(/\D/g, '')
+  if (!/^\+?[0-9 ()-]+$/.test(v.phone.trim()) || digits.length < 7 || digits.length > 15) e.phone = 'Enter a valid phone number (7 to 15 digits).'
+  if (!kinds.length) e.interests = 'Choose at least one kind of role.'
+  else if (kinds.length > 5) e.interests = 'Choose up to 5.'
+  if (kinds.includes('Other') && v.other.trim().length < 2) e.other = 'Tell us the role you have in mind.'
+  if (file && !/\.(pdf|docx)$/i.test(file.name)) e.cv = 'Your CV must be a PDF or a Word (.docx) file.'
+  else if (file && file.size > CV_MAX) e.cv = 'Your CV is larger than 5 MB.'
+  if (!consent) e.consent = 'Please agree so that we can keep your details.'
+  return e
+}
+
+function OpenForm({ kinds: offered, close, formToken }) {
+  const [v, setV] = useState(OPEN_EMPTY)
+  const [kinds, setKinds] = useState([])
+  const [file, setFile] = useState(null)
+  const [consent, setConsent] = useState(false)
+  const [hp, setHp] = useState('')
+  const [errors, setErrors] = useState({})
+  const [tried, setTried] = useState(false)
+  const [drag, setDrag] = useState(false)
+  const [state, setState] = useState({ step: 'form' })
+  const opened = useRef(Date.now())
+  const fileInput = useRef(null)
+  const recheck = (nv = v, nk = kinds, nc = consent, nf = file) => { if (tried) setErrors(checkOpen(nv, nk, nc, nf)) }
+  const set = k => e => { const nv = { ...v, [k]: e.target.value }; setV(nv); recheck(nv) }
+  const toggle = k => { const nk = kinds.includes(k) ? kinds.filter(x => x !== k) : [...kinds, k]; setKinds(nk); recheck(v, nk) }
+  const aria = k => ({ 'aria-invalid': errors[k] ? true : undefined, 'aria-describedby': `op-${k}-err` })
+  const pick = f => { setFile(f || null); recheck(v, kinds, consent, f || null) }
+  const choices = [...(offered.length ? offered : []), 'Other']
+
+  const send = async e => {
+    e.preventDefault()
+    setTried(true)
+    const errs = checkOpen(v, kinds, consent, file)
+    setErrors(errs)
+    if (Object.keys(errs).length) { document.getElementById(`op-${Object.keys(errs)[0]}`)?.focus(); return }
+    setState({ step: 'sending' })
+    const ft = await formToken().catch(() => null)
+    const fd = new FormData()
+    Object.entries(v).forEach(([k, val]) => fd.append(k, val.trim()))
+    kinds.forEach(k => fd.append('interests', k))
+    fd.append('consent', 'on')
+    fd.append('website', hp)
+    fd.append('elapsed', String(Date.now() - opened.current))
+    fd.append('ft', ft || '')
+    if (srcOf()) fd.append('src', srcOf())
+    if (file) fd.append('cv', file)
+    const ctl = new AbortController()
+    const timer = setTimeout(() => ctl.abort(), 45000)
+    try {
+      const r = await fetch(apiUrl('/api/website/careers/open'), { method: 'POST', body: fd, credentials: 'omit', signal: ctl.signal })
+      const d = await r.json().catch(() => ({}))
+      if (r.ok && d.ok) setState({ step: 'sent', ref: d.ref || null })
+      else if (r.status === 409) setState({ step: 'already' })
+      else if (r.status === 400 && d.errors) { setErrors(d.errors); setState({ step: 'form' }) }
+      else if (r.status === 429) setState({ step: 'failed', why: 'Several forms have come from your connection today. Please try again tomorrow.' })
+      else if (r.status === 413) setState({ step: 'failed', why: 'Your CV is too large to send. Please attach a file under 5 MB.' })
+      else setState({ step: 'failed', why: 'We could not send your details just now. Please try again in a moment.' })
+    } catch {
+      setState({ step: 'failed', why: 'We could not reach our server. Please check your connection and try again.' })
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  if (state.step === 'sent' || state.step === 'already') {
+    const sent = state.step === 'sent'
+    return (
+      <div className="bx-cform done" aria-live="polite">
+        <span className={`ok${sent ? '' : ' wait'}`} aria-hidden="true">{sent ? <Check /> : <Clock3 />}</span>
+        <h2>{sent ? `Thank you, ${v.name.trim().split(/\s+/)[0]}.` : 'We already have your details'}</h2>
+        <p>{sent ? <>We have your details. We will get in touch when a role that fits opens.<br />A confirmation is on its way to <b>{v.email.trim()}</b>.</>
+          : <>You shared them with us recently from <b>{v.email.trim()}</b>.<br />We will get in touch when a role that fits opens.</>}</p>
+        {sent && state.ref && <p className="ref">Your reference: <b>{state.ref}</b></p>}
+        <button type="button" className="bx-btn primary" onClick={close}>Close</button>
+      </div>
+    )
+  }
+  const sending = state.step === 'sending'
+  return (
+    <div className="bx-cform bx-apply">
+      <form className="f" noValidate onSubmit={send}>
+        <span className="eyebrow">Careers</span>
+        <h2>Tell us about yourself</h2>
+        <p className="lede">There is no opening for every kind of work. Share your details and we will be in touch when one fits.</p>
+        <div className="two">
+          <Field id="op-name" label="Full name" error={errors.name}>
+            <input id="op-name" type="text" autoComplete="name" maxLength={MAX.name} value={v.name} onChange={set('name')} {...aria('name')} />
+          </Field>
+          <Field id="op-email" label="Email" error={errors.email}>
+            <input id="op-email" type="email" inputMode="email" autoComplete="email" maxLength={MAX.email} value={v.email} onChange={set('email')} {...aria('email')} />
+          </Field>
+        </div>
+        <div className="two">
+          <Field id="op-phone" label="Mobile number" error={errors.phone}>
+            <input id="op-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={MAX.phone} value={v.phone} onChange={set('phone')} {...aria('phone')} />
+          </Field>
+          <Field id="op-organisation" label="Organisation" optional error={errors.organisation}>
+            <input id="op-organisation" type="text" autoComplete="organization" maxLength={120} value={v.organisation} onChange={set('organisation')} {...aria('organisation')} />
+          </Field>
+        </div>
+        <fieldset className={`bx-kinds${errors.interests ? ' bad' : ''}`} aria-describedby="op-interests-err">
+          <legend>Roles you are interested in<i aria-hidden="true"> *</i></legend>
+          <div className="grid">
+            {choices.map((k, i) => (
+              <label key={k}>
+                <input id={i === 0 ? 'op-interests' : undefined} type="checkbox" checked={kinds.includes(k)} onChange={() => toggle(k)} />
+                <span>{k}</span>
+              </label>
+            ))}
+          </div>
+          <p className="msg" id="op-interests-err" role={errors.interests ? 'alert' : undefined}>{errors.interests || 'Choose up to 5.'}</p>
+        </fieldset>
+        {kinds.includes('Other') && (
+          <Field id="op-other" label="The role you have in mind" error={errors.other}>
+            <input id="op-other" type="text" maxLength={120} placeholder="e.g. Geologist" value={v.other} onChange={set('other')} {...aria('other')} />
+          </Field>
+        )}
+        <Field id="op-cv" label="CV" optional error={errors.cv} hint="PDF or Word (.docx), up to 5 MB">
+          <label className={`bx-drop${drag ? ' over' : ''}${file ? ' has' : ''}`}
+            onDragOver={e => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)}
+            onDrop={e => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files?.[0]) }}>
+            <input id="op-cv" ref={fileInput} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              onChange={e => pick(e.target.files?.[0])} {...aria('cv')} />
+            {file
+              ? <><FileText aria-hidden="true" /><span><b>{file.name}</b><span>{kb(file.size)} · <u>Change file</u></span></span></>
+              : <><Upload aria-hidden="true" /><span><b>Drop your CV here</b><span>or <u>choose a file</u></span></span></>}
+          </label>
+        </Field>
+        <div className="hp" aria-hidden="true">
+          <label htmlFor="op-website">Leave this empty</label>
+          <input id="op-website" type="text" tabIndex={-1} autoComplete="off" value={hp} onChange={e => setHp(e.target.value)} />
+        </div>
+        <div className={`consent${errors.consent ? ' bad' : ''}`}>
+          <label>
+            <input id="op-consent" type="checkbox" checked={consent} {...aria('consent')}
+              onChange={e => { setConsent(e.target.checked); recheck(v, kinds, e.target.checked) }} />
+            <span>I agree that Bharat Coal Exchange may keep these details{file ? ' and my CV' : ''} and contact me about roles at BCX.</span>
+          </label>
+          <p className="msg" id="op-consent-err" role={errors.consent ? 'alert' : undefined}>{errors.consent || ''}</p>
+        </div>
+        {errors.form && <p className="fail" role="alert">{errors.form}</p>}
+        {state.step === 'failed' && <p className="fail" role="alert">{state.why}</p>}
+        <button type="submit" className="bx-btn primary send" disabled={sending}>{sending ? 'Sending…' : 'Send my details'}</button>
+      </form>
     </div>
   )
 }
@@ -248,7 +442,7 @@ function Field({ id, label, optional = false, error, children, hint }) {
   )
 }
 
-function ApplyForm({ job, close, formToken }) {
+function ApplyForm({ job, jobKey, close, formToken }) {
   const [v, setV] = useState(EMPTY)
   const [file, setFile] = useState(null)
   const [consent, setConsent] = useState(false)
@@ -274,7 +468,8 @@ function ApplyForm({ job, close, formToken }) {
     const ft = await formToken().catch(() => null)
     const fd = new FormData()
     Object.entries(v).forEach(([k, val]) => fd.append(k, val.trim()))
-    fd.append('job', job.slug)
+    fd.append('job', jobKey || job.code || job.slug)        // the key its page token was issued for
+    if (srcOf()) fd.append('src', srcOf())
     fd.append('consent', 'on')
     fd.append('website', hp)
     fd.append('elapsed', String(Date.now() - opened.current))
