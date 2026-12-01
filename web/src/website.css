@@ -5440,6 +5440,13 @@ html { touch-action: manipulation; }
   .bx-cp-more .wrap::before { margin-bottom: 40px; }
 }
 
-/* ==== v105 (1 Dec'26): "SEND ME UPDATES" (Jobs.Updates - alerts.py) - a second box under the consent, set close to it
-   (the consent keeps a line under it for its error) ================================================================= */
-.bx-cform .consent.updates { margin-top: -12px; }
+/* ==== v105 (1 Dec'26): THE CAREERS FORMS' TWO BOXES (Jobs.jsx .bx-checks - the consent, then "Send me updates",
+   alerts.py) - the user: "the placement is weird ... the spacing doesn't look good, also decrease the size of this
+   checkbox and the text". One group, a clear step below the CV's hint, 10 px between the two boxes, 24 px before the
+   button (it sat on the second box); 15 px boxes and 12.5 px words. The consent's error line takes room only when it
+   has something to say. Write to us keeps its own .consent. ======================================================== */
+.bx-cform .bx-checks { display: grid; gap: 10px; margin: 12px 0 24px; }
+.bx-cform .bx-checks label { gap: 9px; font-size: 12.5px; line-height: 1.45; }
+.bx-cform .bx-checks input { width: 15px; height: 15px; margin: 1px 0 0; }
+.bx-cform .bx-checks .consent .msg { min-height: 0; margin: 4px 0 0; padding-left: 24px; }
+.bx-cform .bx-checks .consent .msg:empty { display: none; }

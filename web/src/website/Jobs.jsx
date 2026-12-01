@@ -397,15 +397,17 @@ function OpenForm({ kinds: offered, close, formToken }) {
           <label htmlFor="op-website">Leave this empty</label>
           <input id="op-website" type="text" tabIndex={-1} autoComplete="off" value={hp} onChange={e => setHp(e.target.value)} />
         </div>
-        <div className={`consent${errors.consent ? ' bad' : ''}`}>
-          <label>
-            <input id="op-consent" type="checkbox" checked={consent} {...aria('consent')}
-              onChange={e => { setConsent(e.target.checked); recheck(v, kinds, e.target.checked) }} />
-            <span>I agree that Bharat Coal Exchange may keep these details{file ? ' and my CV' : ''} and contact me about roles at BCX.</span>
-          </label>
-          <p className="msg" id="op-consent-err" role={errors.consent ? 'alert' : undefined}>{errors.consent || ''}</p>
+        <div className="bx-checks">
+          <div className={`consent${errors.consent ? ' bad' : ''}`}>
+            <label>
+              <input id="op-consent" type="checkbox" checked={consent} {...aria('consent')}
+                onChange={e => { setConsent(e.target.checked); recheck(v, kinds, e.target.checked) }} />
+              <span>I agree that Bharat Coal Exchange may keep these details{file ? ' and my CV' : ''} and contact me about roles at BCX.</span>
+            </label>
+            <p className="msg" id="op-consent-err" role={errors.consent ? 'alert' : undefined}>{errors.consent || ''}</p>
+          </div>
+          <Updates id="op-updates" checked={updates} onChange={setUpdates} />
         </div>
-        <Updates id="op-updates" checked={updates} onChange={setUpdates} />
         {errors.form && <p className="fail" role="alert">{errors.form}</p>}
         {state.step === 'failed' && <p className="fail" role="alert">{state.why}</p>}
         <button type="submit" className="bx-btn primary send" disabled={sending}>{sending ? 'Sending…' : 'Send my details'}</button>
@@ -604,15 +606,17 @@ function ApplyForm({ job, jobKey, close, formToken }) {
           <label htmlFor="ap-website">Leave this empty</label>
           <input id="ap-website" type="text" tabIndex={-1} autoComplete="off" value={hp} onChange={e => setHp(e.target.value)} />
         </div>
-        <div className={`consent${errors.consent ? ' bad' : ''}`}>
-          <label>
-            <input id="ap-consent" type="checkbox" checked={consent} {...aria('consent')}
-              onChange={e => { setConsent(e.target.checked); recheck(v, e.target.checked) }} />
-            <span>I agree that Bharat Coal Exchange may store and use these details and my CV to consider my application.</span>
-          </label>
-          <p className="msg" id="ap-consent-err" role={errors.consent ? 'alert' : undefined}>{errors.consent || ''}</p>
+        <div className="bx-checks">
+          <div className={`consent${errors.consent ? ' bad' : ''}`}>
+            <label>
+              <input id="ap-consent" type="checkbox" checked={consent} {...aria('consent')}
+                onChange={e => { setConsent(e.target.checked); recheck(v, e.target.checked) }} />
+              <span>I agree that Bharat Coal Exchange may store and use these details and my CV to consider my application.</span>
+            </label>
+            <p className="msg" id="ap-consent-err" role={errors.consent ? 'alert' : undefined}>{errors.consent || ''}</p>
+          </div>
+          <Updates id="ap-updates" checked={updates} onChange={setUpdates} />
         </div>
-        <Updates id="ap-updates" checked={updates} onChange={setUpdates} />
         {errors.form && <p className="fail" role="alert">{errors.form}</p>}
         {errors.job && <p className="fail" role="alert">{errors.job}</p>}
         {state.step === 'failed' && <p className="fail" role="alert">{state.why}</p>}
