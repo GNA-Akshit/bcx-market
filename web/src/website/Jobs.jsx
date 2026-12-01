@@ -6,7 +6,7 @@
 // mailed to HR: HR reads the applications, ranked, in the HR portal (frontend/hr/).
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Briefcase, Check, ChevronDown, Clock3, Download, ExternalLink, FileText, Send, Upload } from 'lucide-react'
-import { apiUrl } from './api.js'
+import { apiUrl, trackEvent } from './api.js'
 import { PHOTOS } from './media.jsx'
 import { PageBand, Sheet } from './ui.jsx'
 import { addressOf } from './route.js'
@@ -298,7 +298,11 @@ function OpenForm({ kinds: offered, close, formToken }) {
     setTried(true)
     const errs = checkOpen(v, kinds, consent, file)
     setErrors(errs)
-    if (Object.keys(errs).length) { document.getElementById(`op-${Object.keys(errs)[0]}`)?.focus(); return }
+    if (Object.keys(errs).length) {
+      trackEvent('form_error', Object.keys(errs).join(', '), 'Share your details')     // what stopped them (analytics)
+      document.getElementById(`op-${Object.keys(errs)[0]}`)?.focus()
+      return
+    }
     setState({ step: 'sending' })
     const ft = await formToken().catch(() => null)
     const fd = new FormData()
@@ -316,9 +320,9 @@ function OpenForm({ kinds: offered, close, formToken }) {
     try {
       const r = await fetch(apiUrl('/api/website/careers/open'), { method: 'POST', body: fd, credentials: 'omit', signal: ctl.signal })
       const d = await r.json().catch(() => ({}))
-      if (r.ok && d.ok) setState({ step: 'sent', ref: d.ref || null })
+      if (r.ok && d.ok) { setState({ step: 'sent', ref: d.ref || null }); trackEvent('open_application_sent', kinds.join(', ')) }
       else if (r.status === 409) setState({ step: 'already' })
-      else if (r.status === 400 && d.errors) { setErrors(d.errors); setState({ step: 'form' }) }
+      else if (r.status === 400 && d.errors) { setErrors(d.errors); setState({ step: 'form' }); trackEvent('form_error', Object.keys(d.errors).join(', '), 'Share your details') }
       else if (r.status === 429) setState({ step: 'failed', why: 'Several forms have come from your connection today. Please try again tomorrow.' })
       else if (r.status === 413) setState({ step: 'failed', why: 'Your CV is too large to send. Please attach a file under 5 MB.' })
       else setState({ step: 'failed', why: 'We could not send your details just now. Please try again in a moment.' })
@@ -482,7 +486,11 @@ function ApplyForm({ job, jobKey, close, formToken }) {
     setTried(true)
     const errs = check(v, consent, file)
     setErrors(errs)
-    if (Object.keys(errs).length) { document.getElementById(`ap-${Object.keys(errs)[0]}`)?.focus(); return }
+    if (Object.keys(errs).length) {
+      trackEvent('form_error', Object.keys(errs).join(', '), `Apply: ${job.code || job.title}`)   // what stopped them
+      document.getElementById(`ap-${Object.keys(errs)[0]}`)?.focus()
+      return
+    }
     setState({ step: 'sending' })
     const ft = await formToken().catch(() => null)
     const fd = new FormData()
@@ -500,8 +508,8 @@ function ApplyForm({ job, jobKey, close, formToken }) {
     try {
       const r = await fetch(apiUrl('/api/website/careers/apply'), { method: 'POST', body: fd, credentials: 'omit', signal: ctl.signal })
       const d = await r.json().catch(() => ({}))
-      if (r.ok && d.ok) setState({ step: 'sent', ref: d.ref || null })
-      else if (r.status === 400 && d.errors) { setErrors(d.errors); setState({ step: 'form' }) }
+      if (r.ok && d.ok) { setState({ step: 'sent', ref: d.ref || null }); trackEvent('application_sent', `${job.code || ''} ${job.title}`.trim()) }
+      else if (r.status === 400 && d.errors) { setErrors(d.errors); setState({ step: 'form' }); trackEvent('form_error', Object.keys(d.errors).join(', '), `Apply: ${job.code || job.title}`) }
       else if (r.status === 409) setState({ step: 'already' })
       else if (r.status === 429 && d.error === 'reused') setState({ step: 'failed', why: 'This CV has already been sent with other email addresses. Please apply with your own email address.' })
       else if (r.status === 429) setState({ step: 'failed', why: 'You have sent several applications today. Please try again tomorrow.' })

@@ -38,7 +38,7 @@ import { flushSync } from 'react-dom'
 import { ArrowRight, ChartLine, Menu, Search, X } from 'lucide-react'
 import CommandMenu from './website/CommandMenu.jsx'
 import BcxLogo from './website/BrandLogo.jsx'      // the bcx.market logo (27 Oct'26); the studio keeps ./Logo.jsx
-import { indexSeries, sendVisit, useIssues, useMarket } from './website/api.js'
+import { indexSeries, sendVisit, trackPage, useIssues, useMarket } from './website/api.js'
 import { day } from './website/format.js'
 import { HeroSkeleton, InsightsSkeleton, useReveal } from './website/Skeleton.jsx'
 import { BackToTop, ScrollProgress, SectionRail, isReload, useScrolledPast, useStackedTables } from './website/ui.jsx'
@@ -223,6 +223,7 @@ export default function Website() {
   useLayoutEffect(() => { const f = pendingScroll.current; if (f) { pendingScroll.current = null; f() } }, [route])
   const show = useCallback((hash, next, restore, within = false, light = false) => {
     here.current = hash
+    trackPage(hash)                                    // a page view (api.trackPage - built site only)
     const place = () => {
       const y = restore ? scrolls.current.get(hash) : undefined
       if (y != null) window.scrollTo(0, y)
@@ -294,7 +295,7 @@ export default function Website() {
       document.removeEventListener('click', onClick)
     }
   }, [navigate, show])
-  useEffect(() => { sendVisit() }, [])                 // one visit per browser session (api.sendVisit)
+  useEffect(() => { sendVisit(); trackPage(here.current) }, [])   // one visit a browser session, and its first page
   useEffect(() => {                                    // a retired address says where it went
     if (route.retired) {
       const to = typeof route.retired === 'string' ? route.retired : '#/insights'

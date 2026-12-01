@@ -10,6 +10,7 @@ import { ArrowRight, Search } from 'lucide-react'
 import { SHOWN_MODULES } from './Insights.jsx'
 import { pretty } from './coalmap/names.js'
 import { CAREERS_PORTAL, NEWSLETTER } from './flags.js'
+import { trackEvent } from './api.js'
 
 
 function catalogue(data, sections) {
@@ -54,21 +55,36 @@ export default function CommandMenu({ open, onClose, onGo, onSection, data, sect
   const [q, setQ] = useState('')
   const [at, setAt] = useState(0)
   const input = useRef(null)
+  // ANALYTICS (1 Dec'26, api.trackEvent 'search'): the words searched, sent ONCE - with the result chosen, or, when the
+  // box closes with words in it and nothing chosen, as "nothing chosen" (what people look for and do not find)
+  const typed = useRef('')
+  const chosen = useRef(false)
+  typed.current = q
   const all = useMemo(() => catalogue(data, sections), [data, sections])
   const shown = useMemo(() => search(all, q), [all, q])
   useEffect(() => {
     if (!open) return undefined
     setQ(''); setAt(0)
+    chosen.current = false
     const back = document.activeElement
     const html = document.documentElement
     const was = html.style.overflow
     html.style.overflow = 'hidden'
     const t = setTimeout(() => input.current?.focus(), 20)
-    return () => { clearTimeout(t); html.style.overflow = was; if (back && document.contains(back)) back.focus({ preventScroll: true }) }
+    return () => {
+      clearTimeout(t); html.style.overflow = was; if (back && document.contains(back)) back.focus({ preventScroll: true })
+      const words = typed.current.trim()
+      if (!chosen.current && words.length >= 2) trackEvent('search', `${words.slice(0, 60)} → nothing chosen`)
+    }
   }, [open])
   useEffect(() => setAt(0), [q])
   if (!open) return null
-  const pick = it => { onClose(); if (it.section) onSection(it.section); else onGo(it.hash) }
+  const pick = it => {
+    chosen.current = true
+    const words = q.trim()
+    trackEvent('search', `${words ? `${words.slice(0, 60)} → ` : ''}${it.label}`, it.group)
+    onClose(); if (it.section) onSection(it.section); else onGo(it.hash)
+  }
   const onKey = e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setAt(a => Math.min(shown.length - 1, a + 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setAt(a => Math.max(0, a - 1)) }

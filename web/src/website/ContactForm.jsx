@@ -7,7 +7,7 @@
 // Opened from anywhere with openContact(topic): the page mounts ONE <ContactDialog /> (Website.jsx).
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Check, Mail, MapPin, Phone } from 'lucide-react'
-import { apiUrl } from './api.js'
+import { apiUrl, browserId, trackEvent } from './api.js'
 import { CONTACT } from './content.js'
 import LinkedInIcon from './LinkedIn.jsx'
 import { Sheet } from './ui.jsx'
@@ -79,6 +79,7 @@ function ContactForm({ topic: topic0, close }) {
     const errs = check(v, consent, topic)
     setErrors(errs)
     if (Object.keys(errs).length) {
+      trackEvent('form_error', Object.keys(errs).join(', '), 'Write to us')     // what stopped them (analytics)
       document.getElementById(`cf-${Object.keys(errs)[0]}`)?.focus()
       return
     }
@@ -88,11 +89,11 @@ function ContactForm({ topic: topic0, close }) {
     try {
       const r = await fetch(apiUrl('/api/website/contact'), {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', signal: ctl.signal,
-        body: JSON.stringify({ ...v, topic, consent, website: hp, elapsed: Date.now() - opened.current }),
+        body: JSON.stringify({ ...v, topic, consent, website: hp, elapsed: Date.now() - opened.current, vid: browserId() }),
       })
       const d = await r.json().catch(() => ({}))
-      if (r.ok && d.ok) setState({ step: 'sent', ref: d.ref || null })
-      else if (r.status === 400 && d.errors) { setErrors(d.errors); setState({ step: 'form' }) }
+      if (r.ok && d.ok) { setState({ step: 'sent', ref: d.ref || null }); trackEvent('enquiry_sent', topic) }
+      else if (r.status === 400 && d.errors) { setErrors(d.errors); setState({ step: 'form' }); trackEvent('form_error', Object.keys(d.errors).join(', '), 'Write to us') }
       else if (r.status === 429) setState({ step: 'failed', why: 'You have sent several messages in a short time. Please try again later.' })
       else setState({ step: 'failed', why: 'We could not send your message just now. Please try again in a moment.' })
     } catch {

@@ -24,7 +24,7 @@ import { band } from './mines/cluster.js'
 import { pretty } from './coalmap/names.js'
 import { MINE_PORTAL } from './Sources.jsx'
 import { INDIA_FEATURES, STATE_NAMES, featuresOf, nearestState, silhouette, stateOf } from './coalmap/geo.js'
-import { apiUrl, useCoalmap } from './api.js'
+import { apiUrl, trackEvent, useCoalmap } from './api.js'
 import { day, dayShort, num } from './format.js'
 import { Dropdown, ModuleHead, Sheet, usePhone } from './ui.jsx'
 import { useTheme } from './theme.js'
@@ -1213,6 +1213,12 @@ export default function CoalMap() {
     // what is already chosen, chosen again, is nothing new: no second glide, no outline traced again (pass 79 —
     // with the double-click wait gone, ten clicks on one state re-selected it ten times)
     if (s && sel && s.kind === sel.kind && s.id === sel.id) return
+    if (s) {                                // ANALYTICS (1 Dec'26, api.trackEvent 'map'): what was chosen, by its name
+      const nm = s.kind === 'plant' ? pretty(plantsById.get(s.id)?.name || s.id)
+        : s.kind === 'mine' ? (minesById.get(s.id)?.label || s.id)
+          : s.kind === 'company' ? `${s.id} (${SUB_NAME[s.id] || s.id})` : s.id
+      trackEvent('map', `${s.kind}: ${nm}`)
+    }
     setQuery('')
     api.current?.light?.(null)              // a state lit from the panel lets go when the panel changes
     if (!s) { setSel(null); if (fly) setFocus({ kind: 'india', at: Date.now() }); return }
