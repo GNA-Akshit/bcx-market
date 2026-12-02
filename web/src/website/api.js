@@ -189,6 +189,29 @@ async function sendDevice() {
     d.tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''
     d.net = navigator.connection?.effectiveType || ''
   } catch { /* a browser that says less */ }
+  // SENT ONCE, AND NEVER LOST TO A QUICK EXIT (2 Dec'26: a visit closed within a second - before the model was asked for
+  // and the refresh rate counted - left no device at all): whatever is known goes the moment the page is hidden or
+  // closed; otherwise the whole of it once both are in
+  let sent = false
+  const send = () => {
+    if (sent) return
+    sent = true
+    document.removeEventListener('visibilitychange', onHide)
+    window.removeEventListener('pagehide', send)
+    try {                                            // HOW FAST THE PAGE CAME UP (1 Dec'26) - the browser's own timings
+      const nav = performance.getEntriesByType?.('navigation')?.[0]
+      if (nav) {
+        d.ttfb_ms = Math.round(nav.responseStart)
+        const end = nav.loadEventEnd > 0 ? nav.loadEventEnd : nav.domContentLoadedEventEnd
+        if (end > 0) d.load_ms = Math.round(end)
+      }
+      if (lcpMs != null) d.lcp_ms = Math.round(lcpMs)
+    } catch { /* an older browser */ }
+    beacon(d)
+  }
+  const onHide = () => { if (document.visibilityState === 'hidden') send() }
+  document.addEventListener('visibilitychange', onHide)
+  window.addEventListener('pagehide', send)
   try {
     const ua = navigator.userAgentData
     if (ua?.getHighEntropyValues) {
@@ -200,15 +223,7 @@ async function sendDevice() {
     }
   } catch { /* no client hints */ }
   try { d.hz = await refreshRate() } catch { /* not measured */ }
-  try {                                              // HOW FAST THE PAGE CAME UP (1 Dec'26) - the browser's own timings
-    const nav = performance.getEntriesByType?.('navigation')?.[0]
-    if (nav) {
-      d.ttfb_ms = Math.round(nav.responseStart)
-      d.load_ms = Math.round(nav.loadEventEnd > 0 ? nav.loadEventEnd : nav.domContentLoadedEventEnd)
-    }
-    if (lcpMs != null) d.lcp_ms = Math.round(lcpMs)
-  } catch { /* an older browser */ }
-  beacon(d)
+  send()
 }
 
 // the largest picture or block of text drawn (LCP) - watched from the moment the script runs
