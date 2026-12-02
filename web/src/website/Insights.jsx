@@ -81,6 +81,11 @@ const SHOW_AUCTION_TABLE = false     // E-auctions: the by-subsidiary table unde
 const SHOW_IMPORTS_TABLE = false     // Overview: imported coal as a table with slim bars (27 Oct'26 — a chart now)
 const SHOW_TARGET_MET = false        // Production & offtake: the two "target met" tiles (27 Oct'26 — rakes took their place; the share of target is in the production tiles and the company table)
 const RAKES_DAILY = false            // rakes: one day's report under Daily (17 Nov'26, the manager: MTD and FYTD averages only — Daily keeps the MTD)
+// FIXED TO FYTD (2 Dec'26, the user: "fixate these 2 metrics in the production offtake tab to fytd - Production – offtake
+// gap and Rakes loaded a day - and also fixate this to fytd: Rakes loaded, by subsidiary"): they no longer follow the Daily /
+// MTD / FYTD switch, and sit in the strip's own FYTD group - split from the switch's figures as the Overview's are
+const RAKES_FYTD = true              // rakes: the tile and the by-subsidiary chart, FYTD whatever the switch
+const GAP_FYTD = true                // the production – offtake gap, FYTD whatever the switch
 const SHOW_WIDE_COTABLE = false      // Production & offtake: the full-width company table with share-of-target bars (27 Oct'26 — the panel is half width now)
 // the coal map carries Leaflet and India's outline: loaded only when its module opens
 const loadCoalMap = () => import('./CoalMap.jsx')
@@ -1277,6 +1282,8 @@ function Supply({ data, by, basis, setBasis }) {
   if (!sup && !P) return <Head title="Production & offtake" meta="The coal dashboards have not been read yet." />
   const nb = P ? natBasis(P, basis) : null
   const b = sup?.bases.find(x => x.key === basis)
+  const gb = GAP_FYTD ? sup?.bases.find(x => x.key === 'fytd') || b : b      // the gap's own period (GAP_FYTD)
+  const fixed = GAP_FYTD && RAKES_FYTD                                       // the strip in two groups, as the Overview's
   const row = co => b?.rows.find(r => r.company === co)
   // Coal India and its seven subsidiaries only: Singareni has its own figures in the strip above
   const order = b ? ['CIL', ...SUBS].map(row).filter(Boolean) : []
@@ -1300,14 +1307,14 @@ function Supply({ data, by, basis, setBasis }) {
   // month to date or April to MSG's latest month. Under Daily the rakes tile and chart STAY on the month to date (its
   // span in the tile's head) — the one figure in the strip a Daily / MTD switch does not change, so it does not glow.
   // The server still sends the day's report (`day`); RAKES_DAILY brings it back.
-  const rkb = basis === 'day' && !RAKES_DAILY && RK?.mtd ? 'mtd' : basis
+  const rkb = RAKES_FYTD && RK?.fytd ? 'fytd' : basis === 'day' && !RAKES_DAILY && RK?.mtd ? 'mtd' : basis
   const rp = RK?.[rkb]
   // the day names its report; the month and the year carry their own labels from the server
   const rkWhen = !rp ? '' : rkb === 'day' ? day(rp.as_of) : rp.label
   const rkCmp = !rp ? '' : rkb === 'day' ? (rp.prev ? `vs ${day(rp.prev).replace(/'\d{2}$/, '')}` : '') : rp.cmp
   const rkUnit = rkb === 'day' ? 'rakes' : 'rakes a day'
   const rakes = () => (
-    <Kpi key="rakes" label={rkb === 'day' ? 'Rakes loaded' : rkb === 'fytd' ? 'Rakes loaded a day, monthly average' : 'Rakes loaded a day'} value={rp?.total} dec={rkb === 'day' ? 0 : 1}
+    <Kpi key="rakes" label={rkb === 'day' ? 'Rakes loaded' : rkb === 'fytd' && !RAKES_FYTD ? 'Rakes loaded a day, monthly average' : 'Rakes loaded a day'} value={rp?.total} dec={rkb === 'day' ? 0 : 1}
       unit={rkUnit} when={rkWhen} inline change={rp?.change_pct} changeLabel={rkCmp}
       trend={rp?.trend ?? null} swap={rkb}
       source={rkb === 'fytd' ? RK?.fytd_source_short : RK?.source_short} sourceUrl={rkb === 'fytd' ? RK?.fytd_source_url : RK?.source_url} />
@@ -1334,11 +1341,16 @@ function Supply({ data, by, basis, setBasis }) {
   return (
     <>
       <Head title="Production & offtake" meta={sup ? `As of ${day(sup.as_of)}` : ''}
-        aside={<Seg value={basis} onChange={setBasis} options={BASES} label="Period" />} />
+        aside={fixed ? null : <Seg value={basis} onChange={setBasis} options={BASES} label="Period" />} />
       {phone && <PeriodDock basis={basis} setBasis={setBasis} />}
       <div className="wrap bx-in-main">
       {b && (
-        <Strip three={!SHOW_OTHER_PRODUCERS && !SHOW_TARGET_MET && !b.gap}>
+        <Strip three={!SHOW_OTHER_PRODUCERS && !SHOW_TARGET_MET && !gb?.gap} groups={fixed ? [
+          // TWO GROUPS (2 Dec'26), as the Overview's: Coal India's production and offtake under the switch that
+          // drives them, then the gap and the rakes - FYTD, whatever the switch - beside them under a rule
+          [2, <><span className="gt">Coal India’s production and offtake</span><Seg value={basis} onChange={setBasis} options={BASES} label="Period" /></>, 'per'],
+          [2, <span className="gt"><b>FYTD</b> · gap and rakes loaded</span>, 'lvl'],
+        ] : null}>
           {k('CIL', 'production', 'Coal India production')}
           {k('CIL', 'offtake', 'Coal India offtake')}
           {/* COAL INDIA'S TARGET AS A FIGURE OF ITS OWN (23 Oct'26, the user's call): the target
@@ -1356,11 +1368,11 @@ function Supply({ data, by, basis, setBasis }) {
           {/* ITS COMPARISON (pass 84): the gap's move against the same comparison point as its neighbours, as a
               percentage like theirs (payload.gap_base / production_gap) — none for the year, where Coal India's
               production growth fails its own check, and none where the gap crossed zero */}
-          {b.gap && <Kpi key="gap" label="Production – offtake gap" value={b.gap.value} dec={b.decimals} unit={b.unit} when={b.label} inline
-            change={b.gap.change_pct ?? null} changeLabel={b.change_label}
-            note={b.gap.change_pct != null ? undefined : b.gap.note || 'No comparison: Coal India’s production growth for the year does not reconcile'}
-            aside={b.gap.value >= 0 ? 'Production above offtake' : 'Offtake above production'}
-            trend={b.gap.trend ?? null} swap={basis} source="Coal India daily dashboard" sourceUrl={sup?.source_url} />}
+          {gb?.gap && <Kpi key="gap" label="Production – offtake gap" value={gb.gap.value} dec={gb.decimals} unit={gb.unit} when={gb.label} inline
+            change={gb.gap.change_pct ?? null} changeLabel={gb.change_label}
+            note={gb.gap.change_pct != null ? undefined : gb.gap.note || 'No comparison: Coal India’s production growth for the year does not reconcile'}
+            aside={gb.gap.value >= 0 ? 'Production above offtake' : 'Offtake above production'}
+            trend={gb.gap.trend ?? null} swap={GAP_FYTD ? 'fytd' : basis} source="Coal India daily dashboard" sourceUrl={sup?.source_url} />}
           {!SHOW_TARGET_MET && rakes()}
           {SHOW_OTHER_PRODUCERS && [
             k('SCCL', 'production', 'Singareni production'),
@@ -1420,8 +1432,8 @@ function Supply({ data, by, basis, setBasis }) {
           </Panel>
         )}
         {/* RAKES LOADED, BY SUBSIDIARY (27 Oct'26, the user's call — after a FOIS sample): the period's
-            rakes (orange) beside its comparison (navy), each bar's figure over it; it follows the page's
-            Daily / MTD / FYTD switch (series.rake_loading_from) */}
+            rakes (orange) beside its comparison (navy), each bar's figure over it (series.rake_loading_from) -
+            FYTD, whatever the page's switch, since 2 Dec'26 (RAKES_FYTD) */}
         {b && !SHOW_WIDE_COTABLE && rp && (
           // m2: its line under the title follows the period and runs to two lines in some; a phone keeps two lines
           // for it in every period, so the Daily / MTD / FYTD switch moves nothing below (_probe_toggles.py)
