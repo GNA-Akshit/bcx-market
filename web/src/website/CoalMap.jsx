@@ -1032,7 +1032,7 @@ function ReportCard({ month, row, plants, onOpen }) {
 export default function CoalMap() {
   const q = useCoalmap()
   const data = q.data && !q.data.error ? q.data : null
-  const [layers, setLayers] = useState({ plants: true, mines: false, companies: false })
+  const [layers, setLayers] = useState({ plants: false, mines: true, companies: false })   // opens on the mines (3 Dec'26, the user)
   const [period, setPeriod] = useState('month')
   const [month, setMonth] = useState(null)
   const [measure, setMeasure] = useState({ month: 'receipt', fytd: 'receipt', week: 'receipt', day: 'stock' })
