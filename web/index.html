@@ -15,6 +15,12 @@
     <meta property="og:title" content="Bharat Coal Exchange — India's coal market, measured every morning" />
     <meta property="og:description" content="The coal market in numbers, and the daily letters that read it." />
     <meta property="og:type" content="website" />
+    <!-- THE NAME GOOGLE PRINTS ABOVE A RESULT (7 Dec'26, management): without a declared site name Google showed the
+         bare domain "bcx.market"; it reads the WebSite block's `name` first, then og:site_name. A data block is never
+         executed, so the page's CSP (script hashes) does not apply to it. -->
+    <meta property="og:site_name" content="Bharat Coal Exchange (BCX)" />
+    <meta name="application-name" content="Bharat Coal Exchange (BCX)" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Bharat Coal Exchange (BCX)","alternateName":["Bharat Coal Exchange","BCX"],"url":"https://bcx.market/"}</script>
     <meta property="og:image" content="/site/img/hero-mine.webp" />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- THE SITE ICON IS THE BCX LOGO (20 Nov'26): "B" orange, "CX" black, on white - what Google shows beside a result,
