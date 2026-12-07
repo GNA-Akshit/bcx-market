@@ -11,6 +11,32 @@ import { PHOTOS } from './media.jsx'
 import { PageBand, Sheet } from './ui.jsx'
 import { addressOf } from './route.js'
 
+// THE JD OPENS FROM bcx.market, NEVER FROM THE API'S ADDRESS (7 Dec'26, the user): a plain link showed
+// bcx-newsletter.gna.energy/api/... in the new tab and on hover. The page fetches the document and hands it over as a
+// blob of its OWN origin (blob:https://bcx.market/...): the PDF in a tab opened at the click (opened synchronously, so
+// no popup blocker), the Word file as a download named by the job's ID. The link's own address was the analytics
+// "document" event's tell, so the event is sent here.
+async function openJd(e, j, kind) {
+  e.preventDefault()
+  const code = j.code || j.slug
+  const tab = kind === 'pdf' ? window.open('', '_blank') : null
+  trackEvent('document', `jobs/${code}/jd.${kind}`)
+  try {
+    const r = await fetch(apiUrl(`/api/website/careers/jobs/${encodeURIComponent(code)}/jd.${kind}`))
+    if (!r.ok) throw new Error(String(r.status))
+    const url = URL.createObjectURL(await r.blob())
+    if (tab) tab.location.href = url
+    else {
+      const a = Object.assign(document.createElement('a'), { href: url, download: `${code} Job description.docx` })
+      document.body.appendChild(a); a.click(); a.remove()
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch {
+    if (tab) tab.close()
+    window.alert('The job description could not be opened. Please try again in a moment.')
+  }
+}
+
 // a role's day, as a reader reads it (15 Dec 2026)
 const dayOf = s => new Date(`${s}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 // where the reader came from: a tracked link's ?src= (careers.SOURCE_LINKS - the server reads only the keys it knows),
@@ -232,12 +258,12 @@ function Role({ slug }) {
             <div className="jdoc">
               <span className="lab">Job description</span>
               {j.jd.pdf && (
-                <a href={apiUrl(`/api/website/careers/jobs/${encodeURIComponent(j.code || j.slug)}/jd.pdf`)} target="_blank" rel="noopener">
+                <a href="#" onClick={e => openJd(e, j, 'pdf')}>
                   <FileText aria-hidden="true" /><span><b>Open the job description</b>PDF · opens in a new tab</span><ExternalLink className="go" aria-hidden="true" />
                 </a>
               )}
               {j.jd.docx && (
-                <a href={apiUrl(`/api/website/careers/jobs/${encodeURIComponent(j.code || j.slug)}/jd.docx`)} download>
+                <a href="#" onClick={e => openJd(e, j, 'docx')}>
                   <FileText aria-hidden="true" /><span><b>Download as Word</b>.docx · the original document</span><Download className="go" aria-hidden="true" />
                 </a>
               )}
