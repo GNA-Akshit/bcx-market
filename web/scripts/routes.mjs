@@ -65,10 +65,18 @@ if (!page.includes('http-equiv="Content-Security-Policy"')) {
   fs.writeFileSync(path.join(dist, 'index.html'), page)
 }
 console.log(`✓ content security policy: ${hashes.length} inline script(s) by hash, data from ${api || 'this site only'}`)
+// EACH PAGE NAMES ITS OWN ADDRESS (7 Dec'26): every page is this one file, so a canonical in its head would tell Google
+// every page is the home page - it is written here, per page. The home page's own canonical, with the WebSite block's
+// "url", is what Google reads to name the site "Bharat Coal Exchange (BCX)" instead of the bare domain. 404 has none.
+const SITE = 'https://bcx.market/'
+const withCanonical = url => page.replace(/(<meta charset="UTF-8"\s*\/?>)/i, `$1\n    <link rel="canonical" href="${url}" />`)
+fs.writeFileSync(path.join(dist, 'index.html'), withCanonical(SITE))
 for (const r of ROUTES) {
+  const own = withCanonical(`${SITE}${r}`)
   fs.mkdirSync(path.join(dist, r), { recursive: true })
-  fs.writeFileSync(path.join(dist, r, 'index.html'), page)
-  fs.writeFileSync(path.join(dist, `${r}.html`), page)
+  fs.writeFileSync(path.join(dist, r, 'index.html'), own)
+  fs.writeFileSync(path.join(dist, `${r}.html`), own)
 }
 fs.writeFileSync(path.join(dist, '404.html'), page)
+console.log('✓ canonical: each page names its own address')
 console.log(`✓ clean addresses: ${ROUTES.length} pages written (+ 404.html for the rest)`)
