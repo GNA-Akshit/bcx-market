@@ -79,4 +79,16 @@ for (const r of ROUTES) {
 }
 fs.writeFileSync(path.join(dist, '404.html'), page)
 console.log('✓ canonical: each page names its own address')
+
+// THE SITEMAP (9 Dec'26): bcx.market/sitemap.xml was a 404, so Google had no list of the pages or of when they changed -
+// the way a new site gets re-read. Only real pages people should land on: not the home page's section anchors, not the
+// reserved job IDs (most are not published), not the old addresses that redirect. lastmod = the build's day.
+const SITEMAP = ['', 'news', 'legal', 'jobs', 'insights/supply', 'insights/map', 'insights/stocks', 'insights/power',
+  'insights/auction']
+const today = new Date().toISOString().slice(0, 10)
+fs.writeFileSync(path.join(dist, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n'
+  + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+  + SITEMAP.map(r => `  <url><loc>${SITE}${r}</loc><lastmod>${today}</lastmod></url>`).join('\n') + '\n</urlset>\n')
+fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`)
+console.log(`✓ sitemap: ${SITEMAP.length} pages, robots.txt names it`)
 console.log(`✓ clean addresses: ${ROUTES.length} pages written (+ 404.html for the rest)`)
